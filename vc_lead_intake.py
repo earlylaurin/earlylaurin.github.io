@@ -26,7 +26,7 @@ load_dotenv()
 # ─── Configuration ──────────────────────────────────────────────────────────
 
 AFFINITY_API_KEY = os.getenv("AFFINITY_API_KEY", "")
-AFFINITY_BASE_URL = "https://api.affinity.vc"
+AFFINITY_BASE_URL = "https://api.affinity.co"
 DEALS_LIST_NAME = os.getenv("AFFINITY_DEALS_LIST_NAME", "Deals")
 YOUR_NAME = os.getenv("YOUR_NAME", "")  # Used in outreach message drafting
 
@@ -166,6 +166,12 @@ class AffinityClient:
             data["organization_ids"] = organization_ids
         return self._post("/notes", data)
 
+    # ── Auth ──
+
+    def whoami(self) -> dict:
+        """Get current authenticated user info (for owner_id)."""
+        return self._get("/auth/whoami")
+
     # ── Reminders ──
 
     def create_reminder(
@@ -182,7 +188,16 @@ class AffinityClient:
         if remind_at is None:
             remind_at = (datetime.now() + timedelta(weeks=2)).isoformat()
 
+        # Get current user as reminder owner
+        try:
+            me = self.whoami()
+            owner_id = me.get("id")
+        except requests.HTTPError:
+            owner_id = None
+
         data = {"content": content, "remind_at": remind_at, "type": 0}
+        if owner_id:
+            data["owner_id"] = owner_id
         if person_id:
             data["person_id"] = person_id
         if organization_id:
